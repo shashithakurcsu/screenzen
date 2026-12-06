@@ -1,0 +1,13 @@
+# Sites to block, one per line. Subdomains are covered (youtube.com also blocks m.youtube.com).
+# Delete lines for sites you don't want blocked BEFORE installing. Adding later is free
+# (screenzen add site.com - no password, no typing); removing later costs a 5-minute typing challenge.
+youtube.com
+reddit.com
+x.com
+twitter.com
+instagram.com
+facebook.com
+tiktok.com
+cnn.com
+nytimes.com
+peacocktv.com

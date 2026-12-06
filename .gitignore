@@ -1,0 +1,5 @@
+config.json
+queue/
+.DS_Store
+__pycache__/
+*.pyc

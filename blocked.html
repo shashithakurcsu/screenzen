@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pause</title>
+<style>
+  :root {
+    --bg: #050505;
+    --gold: #c9a45c;
+    --gold-soft: rgba(201, 164, 92, .55);
+    --gold-faint: rgba(201, 164, 92, .22);
+    --fg: #ece4d4;
+    --muted: #9b917f;
+    --dim: #5f584c;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% 45%, #14110b 0%, var(--bg) 60%);
+    color: var(--fg);
+    font-family: ui-serif, "New York", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    display: grid; place-items: center; overflow: hidden;
+  }
+  main { width: 100%; max-width: 44rem; padding: 2vh 16px; text-align: center; }
+
+  .eyebrow {
+    font: 500 .72rem/1 -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: .4em; text-transform: uppercase; color: var(--dim); margin: 0 0 1rem;
+  }
+  h1 { font-weight: 400; font-size: clamp(1.8rem, 4.2vw, 2.5rem); margin: 0 0 .5rem; letter-spacing: .01em; }
+  .lead { font-size: 1.05rem; line-height: 1.6; color: var(--muted); margin: 0 auto; max-width: 36rem; }
+
+  /* ---- mandala ---- */
+  .stage {
+    --size: min(540px, 88vw, 58vh);
+    position: relative; width: var(--size); height: var(--size); margin: 3vh auto 2.5vh;
+  }
+  .glow {
+    position: absolute; inset: -12%; border-radius: 50%;
+    background: radial-gradient(circle, rgba(201,164,92,.16) 0%, rgba(201,164,92,.05) 40%, transparent 68%);
+  }
+  #breath { position: absolute; inset: 0; will-change: transform; }
+  svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .spin-a { animation: spin 180s linear infinite; }
+  .spin-b { animation: spin 240s linear infinite reverse; }
+  .spin-c { animation: spin 120s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .center {
+    position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  }
+  .secs {
+    font: 200 calc(var(--size) * .12)/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    color: var(--fg); font-variant-numeric: tabular-nums; letter-spacing: -.02em;
+  }
+  .phase {
+    font-style: italic; font-size: 1.35rem; color: var(--gold); margin: 0 0 .9rem; min-height: 1.4em;
+    transition: opacity .5s ease;
+  }
+
+  .count {
+    font: 400 .82rem/1 -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--muted); letter-spacing: .14em; text-transform: uppercase; margin: 0 0 1rem;
+  }
+  .dots { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 0 0 2.2vh; }
+  .dots i {
+    width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--gold-soft);
+    transition: background 1s, box-shadow 1s;
+  }
+  .dots i.on { background: var(--gold); box-shadow: 0 0 6px rgba(201,164,92,.6); }
+
+  .thought {
+    font-size: 1.02rem; line-height: 1.7; color: var(--muted); font-style: italic;
+    max-width: 30rem; margin: 0 auto; min-height: 3.4em; transition: opacity 1.5s ease;
+  }
+  .fade { opacity: 0 !important; }
+  .done .spin-a, .done .spin-b, .done .spin-c { animation-play-state: paused; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .spin-a, .spin-b, .spin-c { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main id="main">
+  <p class="eyebrow">Pause</p>
+  <h1 id="title">Come back to yourself</h1>
+  <p class="lead" id="lead">Twenty slow breaths with the mandala. Then return to the hard thing.</p>
+
+  <div class="stage">
+    <div class="glow"></div>
+    <div id="breath"><svg id="mandala" viewBox="-200 -200 400 400" aria-hidden="true"></svg></div>
+    <div class="center">
+      <div class="secs" id="secs">6</div>
+    </div>
+  </div>
+
+  <p class="phase" id="phase">breathe in</p>
+
+  <p class="count" id="count">breath 1 of 20</p>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+  <p class="thought" id="thought"></p>
+</main>
+
+<script>
+/* ---------- mandala drawing ---------- */
+var NS = "http://www.w3.org/2000/svg";
+var svg = document.getElementById("mandala");
+function el(name, attrs, parent) {
+  var e = document.createElementNS(NS, name);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+function group(cls) { return el("g", cls ? { "class": cls } : {}); }
+// One lotus petal pointing up, from radius r1 to r2, half-width w.
+function petal(r1, r2, w) {
+  var h = r2 - r1;
+  return "M0," + (-r1) +
+    " C" + w + "," + (-(r1 + h * .25)) + " " + (w * .55) + "," + (-(r2 - h * .12)) + " 0," + (-r2) +
+    " C" + (-w * .55) + "," + (-(r2 - h * .12)) + " " + (-w) + "," + (-(r1 + h * .25)) + " 0," + (-r1) + "Z";
+}
+function petalRing(g, n, r1, r2, w, opts) {
+  for (var i = 0; i < n; i++) {
+    var rot = "rotate(" + (i * 360 / n + (opts.offset || 0)) + ")";
+    el("path", { d: petal(r1, r2, w), transform: rot, fill: opts.fill || "none",
+                 stroke: opts.stroke, "stroke-width": opts.sw || 1 }, g);
+    if (opts.inner) el("path", { d: petal(r1 + (r2 - r1) * .22, r2 - (r2 - r1) * .18, w * .5), transform: rot,
+                                 fill: "none", stroke: opts.inner, "stroke-width": .7 }, g);
+  }
+}
+function circle(g, r, stroke, sw, dash) {
+  var a = { cx: 0, cy: 0, r: r, fill: "none", stroke: stroke, "stroke-width": sw || 1 };
+  if (dash) a["stroke-dasharray"] = dash;
+  el("circle", a, g);
+}
+function dotRing(g, n, r, size, fill) {
+  for (var i = 0; i < n; i++) {
+    var a = i * 2 * Math.PI / n;
+    el("circle", { cx: (r * Math.sin(a)).toFixed(2), cy: (-r * Math.cos(a)).toFixed(2), r: size, fill: fill }, g);
+  }
+}
+var G = "#c9a45c", GS = "rgba(201,164,92,.6)", GF = "rgba(201,164,92,.28)";
+
+// outermost: fine rays + dotted boundary
+var outer = group("spin-b");
+for (var i = 0; i < 72; i++) {
+  el("line", { x1: 0, y1: -189, x2: 0, y2: -(i % 2 ? 193 : 198), stroke: GF, "stroke-width": .8,
+               transform: "rotate(" + (i * 5) + ")" }, outer);
+}
+dotRing(outer, 48, 184, 1.3, GS);
+circle(outer, 178, GF, .8);
+
+// large lotus ring
+var ring1 = group("spin-a");
+petalRing(ring1, 16, 136, 174, 22, { stroke: GS, sw: 1.1, inner: GF });
+circle(ring1, 133, GS, .9);
+
+// middle ring
+var ring2 = group("spin-b");
+petalRing(ring2, 12, 94, 130, 21, { stroke: G, sw: 1, inner: GF, offset: 15 });
+dotRing(ring2, 24, 89, 1.2, GS);
+circle(ring2, 85, GF, .8, "2 3");
+
+// inner lotus around the dark centre that holds the counter
+var ring3 = group("spin-c");
+petalRing(ring3, 8, 50, 81, 18, { stroke: G, sw: 1.1, fill: "rgba(201,164,92,.07)" });
+el("circle", { cx: 0, cy: 0, r: 47, fill: "#0a0805", stroke: GS, "stroke-width": 1 });
+
+/* ---------- breathing: 6 in, 2 hold, 8 out, 2 hold ---------- */
+var PHASES = [
+  { name: "breathe in",  secs: 6, from: .72, to: 1 },
+  { name: "hold",        secs: 2, from: 1,   to: 1 },
+  { name: "breathe out", secs: 8, from: 1,   to: .72 },
+  { name: "hold",        secs: 2, from: .72, to: .72 }
+];
+var CYCLE = PHASES.reduce(function (s, p) { return s + p.secs; }, 0) * 1000;  // 18s
+var TOTAL = 20;
+var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+var breathEl = document.getElementById("breath");
+var secsEl = document.getElementById("secs");
+var phaseEl = document.getElementById("phase");
+var countEl = document.getElementById("count");
+var thoughtEl = document.getElementById("thought");
+var dotsEl = document.getElementById("dots");
+var dots = [];
+for (var d = 0; d < TOTAL; d++) dots.push(dotsEl.appendChild(document.createElement("i")));
+
+var thoughts = [
+  "The urge to scroll is just a wave. Watch it rise, and watch it pass.",
+  "Nothing out there needs you right now. The work in front of you does.",
+  "Hard things are where the good things are hiding.",
+  "You don't have to follow every pull. Noticing it is enough.",
+  "Restlessness is often the edge of something worth doing. Stay with it.",
+  "Be where your feet are.",
+  "A quiet mind is not empty. It is ready.",
+  "Discomfort is not a signal to escape. It is a sign you are growing.",
+  "One breath at a time. One task at a time.",
+  "Like the mandala, attention is built slowly, line by line, and is worth the care."
+].sort(function () { return Math.random() - .5; });
+var ti = 0;
+thoughtEl.textContent = thoughts[ti++];
+function nextThought() {
+  thoughtEl.classList.add("fade");
+  setTimeout(function () { thoughtEl.textContent = thoughts[ti++ % thoughts.length]; thoughtEl.classList.remove("fade"); }, 1500);
+}
+function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+var start = performance.now(), lastBreath = -1, lastPhase = -1, lastSec = -1;
+function tick(now) {
+  var t = now - start;
+  var breath = Math.floor(t / CYCLE);
+  if (breath >= TOTAL) return finish();
+
+  // find phase within this cycle
+  var inCycle = t % CYCLE, acc = 0, idx = 0;
+  while (inCycle >= acc + PHASES[idx].secs * 1000) { acc += PHASES[idx].secs * 1000; idx++; }
+  var p = PHASES[idx], elapsed = inCycle - acc, frac = elapsed / (p.secs * 1000);
+
+  if (!reduce) breathEl.style.transform = "scale(" + (p.from + (p.to - p.from) * ease(frac)).toFixed(4) + ")";
+
+  var remaining = Math.ceil(p.secs - elapsed / 1000);
+  if (remaining !== lastSec) { secsEl.textContent = remaining; lastSec = remaining; }
+
+  if (idx !== lastPhase) {
+    phaseEl.classList.add("fade");
+    setTimeout(function (n) { return function () { phaseEl.textContent = n; phaseEl.classList.remove("fade"); }; }(p.name), 250);
+    lastPhase = idx;
+  }
+  if (breath !== lastBreath) {
+    if (lastBreath >= 0) dots[lastBreath].classList.add("on");
+    countEl.textContent = "breath " + (breath + 1) + " of " + TOTAL;
+    if (breath > 0 && breath % 5 === 0) nextThought();
+    lastBreath = breath;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function finish() {
+  dots.forEach(function (x) { x.classList.add("on"); });
+  document.getElementById("main").classList.add("done");
+  breathEl.style.transform = "scale(1)";
+  secsEl.textContent = "20";
+  phaseEl.textContent = "twenty breaths, complete";
+  countEl.textContent = "complete";
+  document.getElementById("title").textContent = "Now, the hard thing";
+  document.getElementById("lead").textContent =
+    "You're here, clear and steady. Close this tab and give the next hour to what matters.";
+  thoughtEl.classList.add("fade");
+}
+</script>
+</body>
+</html>
